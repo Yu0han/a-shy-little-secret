@@ -83,9 +83,10 @@ const Music=(()=>{let ctx,master,delay,timer,on=false,step=0,cfg;
 const mtof=m=>440*2**((m-69)/12);
 function note(f,t,d,type,vol){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(master);g.connect(delay);o.start(t);o.stop(t+d+0.05)}
 function tick(t){const ch=cfg.chords[Math.floor(step/8)%cfg.chords.length],i=step%8,pat=[0,1,2,3,2,1,2,3];note(mtof(ch[pat[i]]+12),t,cfg.tempo*3,cfg.wave,0.11);if(i===0)note(mtof(ch[0]-12),t,cfg.tempo*8,'sine',0.14);step++}
-function start(c){if(c)cfg=c;try{if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.5;master.connect(ctx.destination);delay=ctx.createDelay();delay.delayTime.value=cfg.tempo*1.5;const fb=ctx.createGain();fb.gain.value=0.35;const wet=ctx.createGain();wet.gain.value=0.4;delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(master)}ctx.resume();on=true;let next=ctx.currentTime+0.1;clearInterval(timer);timer=setInterval(()=>{while(next<ctx.currentTime+0.3){tick(next);next+=cfg.tempo}},60)}catch(e){}}
-function stop(){on=false;clearInterval(timer);ctx&&ctx.suspend()}
-return{start,stop,toggle(){on?stop():start()},get on(){return on},faster(){cfg.tempo*=0.8}}})();
+let audio=null;
+function start(c){if(c)cfg=c;if(cfg.src){if(!audio){audio=new Audio(cfg.src);audio.loop=true;audio.volume=0.8;audio.onerror=()=>{audio=null;cfg.src=null;if(on)start()}}on=true;audio.play().catch(()=>{});return}try{if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.5;master.connect(ctx.destination);delay=ctx.createDelay();delay.delayTime.value=cfg.tempo*1.5;const fb=ctx.createGain();fb.gain.value=0.35;const wet=ctx.createGain();wet.gain.value=0.4;delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(master)}ctx.resume();on=true;let next=ctx.currentTime+0.1;clearInterval(timer);timer=setInterval(()=>{while(next<ctx.currentTime+0.3){tick(next);next+=cfg.tempo}},60)}catch(e){}}
+function stop(){on=false;if(audio){audio.pause();return}clearInterval(timer);ctx&&ctx.suspend()}
+return{start,stop,toggle(){on?stop():start()},get on(){return on},faster(){if(!audio)cfg.tempo*=0.8}}})();
 function soundBtn(){const b=document.getElementById('snd');const r=()=>{b.textContent=Music.on?'♪ on':'♪ off';b.setAttribute('aria-pressed',Music.on)};b.onclick=()=>{Music.toggle();r()};r();return r}
 function show(id){document.querySelectorAll('.scene').forEach(s=>s.classList.toggle('on',s.id===id))}
 function revealLines(box,lines,gap,done){box.innerHTML=lines.map((l,i)=>`<p class="line" style="animation-delay:${i*gap}ms">${l}</p>`).join('');setTimeout(done,lines.length*gap+300)}
@@ -100,7 +101,7 @@ inlineUses();nameGate('Aira',()=>show('s1'));
 sprinkle(document.getElementById('float'),22,(i,r)=>`<span style="left:${r()*100}vw;font-size:${14+r()*22}px;animation-duration:${8+r()*10}s;animation-delay:-${r()*18}s;--x:${r()*120-60}px;--r:${r()*90-45}deg">${['♥','♡','❤'][i%3]}</span>`);
 const lines=["Every time you smile, my heart does a little somersault.","I tried to keep it quiet,","but it just keeps getting louder.","So I'll be brave and say it:","I like you. A lot. 💗"];
 const refresh=soundBtn();
-document.getElementById('go').onclick=()=>{Music.start({tempo:0.22,wave:'sine',chords:[[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]]});refresh();show('s2');setTimeout(()=>revealLines(document.getElementById('lines'),lines,1100,()=>document.getElementById('ask').classList.add('on')),500)};
+document.getElementById('go').onclick=()=>{Music.start({src:'lagu.mp3',tempo:0.22,wave:'sine',chords:[[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]]});refresh();show('s2');setTimeout(()=>revealLines(document.getElementById('lines'),lines,1100,()=>document.getElementById('ask').classList.add('on')),500)};
 const yes=document.getElementById('yes'),no=document.getElementById('no'),b2=document.getElementById('b2');
 runaway(no,yes,document.getElementById('hint'),["Hey! Come back here 🥺","The bunny is getting sad…","Nope, not that one!","The No button ran away again","Just press Yes, pleaseee 💗"],()=>b2.classList.add('sad'));
 yes.onclick=()=>{no.remove();show('s3');Music.faster();burst(['♥','❤','✿','♡','★'],['#ff2e74','#ff8fb3','#ffd166','#c77dff','#fff'],90);setInterval(()=>burst(['♥','✿'],['#ff2e74','#ffd166'],24),2200)};
